@@ -58,6 +58,8 @@ jobs:
                 if ($vers.ContainsKey($n)) { $picked += "HAS: $n v$($vers[$n])" }
               }
               foreach ($e in ($edges | Select-Object -First 9)) { $picked += "EDGE: $e" }
+              # edges are the priority - move them to the front
+              $picked = @($picked | Where-Object { $_ -match '^EDGE:' }) + @($picked | Where-Object { $_ -notmatch '^EDGE:' })
             } else {
               $picked += "no Cargo.lock produced"
             }
