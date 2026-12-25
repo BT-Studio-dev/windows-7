@@ -31,7 +31,6 @@ jobs:
         shell: pwsh
         env:
           CC_x86_64_pc_windows_gnu: ${{ steps.msys2.outputs.msys2-location }}\mingw64\bin\x86_64-w64-mingw32-gcc.exe
-          AR_x86_64_pc_windows_gnu: ${{ steps.msys2.outputs.msys2-location }}\mingw64\bin\x86_64-w64-mingw32-ar.exe
           CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER: ${{ steps.msys2.outputs.msys2-location }}\mingw64\bin\x86_64-w64-mingw32-gcc.exe
         run: |
           $ErrorActionPreference = "Continue"
