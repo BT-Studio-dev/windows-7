@@ -16,6 +16,11 @@ url = "=2.5.4"
 # pin 1.2.0 -> ICU4X 1.5 (edition 2021).
 idna = "=1.0.3"
 idna_adapter = "=1.2.0"
+# ICU4X 1.5 support crates: the newest patch releases bumped MSRV past 1.77.
+litemap = "=0.7.4"
+zerofrom = "=0.1.5"
+yoke = "=0.7.4"
+zerovec = "=0.10.4"
 rustls = { version = "=0.23.19", default-features = false, features = ["ring", "logging", "std", "tls12"] }
 # rustls-pki-types 1.13+/zeroize 1.9+ moved to edition 2024 (needs Cargo 1.85+):
 # pin the last edition-2021 releases so cargo 1.77.2 can build the graph.
