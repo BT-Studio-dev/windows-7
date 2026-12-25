@@ -46,12 +46,17 @@ jobs:
             $picked += Select-String -Path cargo-build.log -Pattern 'error' | Select-Object -First 4 | ForEach-Object { "L$($_.LineNumber): $($_.Line)" }
             $picked += Select-String -Path cargo-build.log -Pattern 'Downloaded' | Select-Object -Last 6 | ForEach-Object { "L$($_.LineNumber): $($_.Line)" }
             $picked += $lc | Select-Object -Last 6
-            # inverted dependency tree for the edition2024 offenders
-            foreach ($pkg in @('icu_normalizer', 'icu_properties', 'idna', 'syn')) {
-              $tree = cargo tree -i $pkg --target x86_64-pc-windows-gnu 2>&1 | Select-Object -First 7
-              if ($LASTEXITCODE -eq 0) {
-                $picked += "TREE[$pkg]:"
-                $picked += $tree
+            # reverse dependency edges from Cargo.lock (no downloads needed)
+            if (Test-Path Cargo.lock) {
+              $picked += "LOCK icu/idna/url edges:"
+              $picked += Select-String -Path Cargo.lock -Pattern 'icu|idna|"url|webpki-roots' -Context 4,0 |
+                ForEach-Object { ($_.Context.PreContext -join ' ~ ') + ' ~ ' + $_.Line } |
+                Select-Object -First 12
+              $picked += "LOCK versions:"
+              $lock = Get-Content Cargo.lock
+              foreach ($n in @('idna', 'url', 'ureq', 'webpki-roots', 'icu_normalizer')) {
+                $ln = $lock | Select-String -Pattern ('name = "' + $n + '"') | Select-Object -First 1
+                if ($ln) { $picked += $lock[$ln.LineNumber] + ' ' + $n }
               }
             }
             foreach ($msg in ($picked | Select-Object -First 30)) {
