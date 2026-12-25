@@ -33,7 +33,15 @@ jobs:
           CC_x86_64_pc_windows_gnu: C:\msys64\mingw64\bin\x86_64-w64-mingw32-gcc.exe
           AR_x86_64_pc_windows_gnu: C:\msys64\mingw64\bin\x86_64-w64-mingw32-gcc-ar.exe
           CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER: C:\msys64\mingw64\bin\x86_64-w64-mingw32-gcc.exe
-        run: cargo build --release --target x86_64-pc-windows-gnu
+        run: |
+          $ErrorActionPreference = "Continue"
+          cargo build --release --target x86_64-pc-windows-gnu 2>&1 | Tee-Object -FilePath cargo-build.log
+          if ($LASTEXITCODE -ne 0) {
+            "## Build log tail" | Add-Content $env:GITHUB_STEP_SUMMARY
+            Get-Content cargo-build.log -Tail 120 | ForEach-Object { Add-Content $env:GITHUB_STEP_SUMMARY "```$_" }
+            "::error::cargo build failed - full tail written to step summary"
+            exit 1
+          }
 
       - name: Upload win7iso.exe (small exe - the 3.09 GB ISO is never committed)
         uses: actions/upload-artifact@v4
