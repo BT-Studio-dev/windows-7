@@ -1036,7 +1036,7 @@ fn pe_import_dlls(path: &Path) -> Result<(&'static str, Vec<String>), String> {
             let rs = rd_u32(&data, e + 16)? as u64;
             let pr = rd_u32(&data, e + 20)? as u64;
             let vsize = if vs == 0 { rs } else { vs };
-            if rva as u64 >= va && rva as u64 < va + vsize {
+            if (rva as u64) >= va && (rva as u64) < va + vsize {
                 return Some((rva as u64 - va + pr) as usize);
             }
         }
