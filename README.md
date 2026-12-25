@@ -94,6 +94,7 @@ win7iso download --url "https://dl.os.click/....iso?md5=...&expires=..."
   ```
   (In PowerShell: `\ .\win7iso.exe check`.) Or double-click `win7iso.exe` — since v1.2 it opens a **menu window that stays open** (no flashing cmd).
 - **"Windows protected your PC" (SmartScreen)** → the exe is unsigned: click *More info* → *Run anyway*.
+- **`win7iso` crashes at startup with 0xc0000005 on Windows 7** → that was **v1.3.0 and earlier** (built with modern Rust; Rust std ≥ 1.78 produces exes that cannot start on Windows 7 — [rust-lang/rust#143268](https://github.com/rust-lang/rust/issues/143268)). **v1.3.1+ is built with Rust 1.77.2 (the last Windows 7-compatible std)** and starts fine. If you still have the old exe, replace it with the latest Actions artifact.
 - **Antivirus quarantined it** → unsigned mingw exe, false positive: restore + allow, or build it yourself with cargo.
 - **`win7iso` with no arguments** now shows the interactive menu (1 check / 2 win11 / 3 download / 4 verify / 5 all / 6 kb / 0 exit) and waits for Enter after every step — the window never closes by itself.
 

@@ -1,12 +1,18 @@
 [package]
 name = "win7iso"
-version = "1.3.0"
+version = "1.3.1"
 edition = "2021"
 description = "Windows 7 SP1 Ultimate x64 ISO downloader/verifier + CPU/RAM/disk check. Single small exe, runs on Windows 7, low CPU/RAM."
 
+# Built with Rust 1.77.2 on purpose: std from 1.78+ produces exes that fail to
+# start on Windows 7 with 0xc0000005 (rust-lang/rust#143268). See rust-toolchain.toml.
+
 [dependencies]
 # HTTPS via pure-Rust TLS (rustls) - works on Windows 7 even without OS TLS updates.
-ureq = "2"
+# Versions pinned to the newest set whose MSRV is still <= Rust 1.77.2 (Win7 build).
+ureq = "=2.12.1"
+url = "=2.5.4"
+rustls = { version = "=0.23.19", default-features = false, features = ["ring", "logging", "std", "tls12"] }
 # Hashing in ONE pass (all three at once), pure Rust.
 sha1 = "0.10"
 sha2 = "0.10"

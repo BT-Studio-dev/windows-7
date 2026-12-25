@@ -22,8 +22,10 @@ jobs:
           # UCRT64/CLANG64 exes need the UCRT, which Windows 7 does not ship.
           suppress-deprecation-warnings: msystem-mingw64
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          # Pinned: std >= 1.78 breaks Windows 7 startup (0xc0000005), rust-lang/rust#143268
+          toolchain: "1.77.2"
           targets: x86_64-pc-windows-gnu
 
       - name: Add mingw64 to PATH
