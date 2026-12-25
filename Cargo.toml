@@ -13,6 +13,10 @@ description = "Windows 7 SP1 Ultimate x64 ISO downloader/verifier + CPU/RAM/disk
 ureq = "=2.12.1"
 url = "=2.5.4"
 rustls = { version = "=0.23.19", default-features = false, features = ["ring", "logging", "std", "tls12"] }
+# rustls-pki-types 1.13+/zeroize 1.9+ moved to edition 2024 (needs Cargo 1.85+):
+# pin the last edition-2021 releases so cargo 1.77.2 can build the graph.
+rustls-pki-types = "=1.12.0"
+zeroize = "=1.8.2"
 # Hashing in ONE pass (all three at once), pure Rust.
 sha1 = "0.10"
 sha2 = "0.10"
