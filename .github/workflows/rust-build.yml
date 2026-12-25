@@ -30,9 +30,9 @@ jobs:
       - name: Build win7iso.exe (x86_64-pc-windows-gnu -> runs on Windows 7 SP1 x64)
         shell: pwsh
         env:
-          CC_x86_64_pc_windows_gnu: C:\msys64\mingw64\bin\x86_64-w64-mingw32-gcc.exe
-          AR_x86_64_pc_windows_gnu: C:\msys64\mingw64\bin\x86_64-w64-mingw32-gcc-ar.exe
-          CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER: C:\msys64\mingw64\bin\x86_64-w64-mingw32-gcc.exe
+          CC_x86_64_pc_windows_gnu: ${{ steps.msys2.outputs.msys2-location }}\mingw64\bin\x86_64-w64-mingw32-gcc.exe
+          AR_x86_64_pc_windows_gnu: ${{ steps.msys2.outputs.msys2-location }}\mingw64\bin\x86_64-w64-mingw32-ar.exe
+          CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER: ${{ steps.msys2.outputs.msys2-location }}\mingw64\bin\x86_64-w64-mingw32-gcc.exe
         run: |
           $ErrorActionPreference = "Continue"
           cargo build --release --target x86_64-pc-windows-gnu 2>&1 | Tee-Object -FilePath cargo-build.log
