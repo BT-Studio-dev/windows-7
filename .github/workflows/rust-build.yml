@@ -41,30 +41,12 @@ jobs:
           $ErrorActionPreference = "Continue"
           cargo build --release --target x86_64-pc-windows-gnu 2>&1 | Tee-Object -FilePath cargo-build.log
           if ($LASTEXITCODE -ne 0) {
-            $lc = Get-Content cargo-build.log
-            $picked = @()
-            $errline = Select-String -Path cargo-build.log -Pattern 'feature `edition2024|^error' | Select-Object -First 1
-            if ($errline) { $picked += "ERR: $($errline.Line)" }
-            if (Test-Path Cargo.lock) {
-              $cur = ""
-              $edges = @()
-              $vers = @{}
-              foreach ($l in (Get-Content Cargo.lock)) {
-                if ($l -match '^\s*name = "([^"]+)"') { $cur = $Matches[1] }
-                elseif ($l -match '^\s*version = "([^"]+)"') { if ($cur) { $vers[$cur] = $Matches[1] } }
-                elseif ($l -match '^\s*"([^"]+)"') { $edges += "$cur -> $($Matches[1])" }
-              }
-              $intoIcu = $edges | Where-Object { $_ -match '-> (icu_|idna|webpki-roots|url|syn)' -and $_ -notmatch '^icu_' }
-              $rootEdges = $edges | Where-Object { $_ -match '^(ureq|url|idna|webpki-roots|rustls|ring|zerocopy|rustls-pki-types|zeroize) ->' }
-              foreach ($e in ($intoIcu | Select-Object -First 5)) { $picked += "INTO: $e" }
-              foreach ($e in ($rootEdges | Select-Object -First 5)) { $picked += "ROOT: $e" }
-            } else {
-              $picked += "no Cargo.lock produced"
-            }
-            foreach ($msg in ($picked | Select-Object -First 30)) {
+            $errs = Select-String -Path cargo-build.log -Pattern '^error|requires rustc' | Select-Object -First 5
+            foreach ($e in $errs) {
+              $msg = $e.Line
               if ($msg -and $msg.Length -gt 900) { $msg = $msg.Substring(0, 900) }
-            "::error::$msg"
-          }
+              "::error::$msg"
+            }
             exit 1
           }
 
