@@ -37,9 +37,16 @@ jobs:
           $ErrorActionPreference = "Continue"
           cargo build --release --target x86_64-pc-windows-gnu 2>&1 | Tee-Object -FilePath cargo-build.log
           if ($LASTEXITCODE -ne 0) {
-            "## Build log tail" | Add-Content $env:GITHUB_STEP_SUMMARY
-            Get-Content cargo-build.log -Tail 120 | ForEach-Object { Add-Content $env:GITHUB_STEP_SUMMARY "```$_" }
-            "::error::cargo build failed - full tail written to step summary"
+            $lc = Get-Content cargo-build.log
+            $errs = Select-String -Path cargo-build.log -Pattern '^error' | Select-Object -First 9
+            foreach ($e in $errs) {
+              $start = [Math]::Max(0, $e.LineNumber - 1)
+              $end = [Math]::Min($e.LineNumber + 7, $lc.Count - 1)
+              $msg = ($lc[$start..$end] -join ' | ')
+              if ($msg.Length -gt 900) { $msg = $msg.Substring(0, 900) }
+              "::error::$msg"
+            }
+            "::error::cargo build failed (see the annotations above for the compile errors)"
             exit 1
           }
 
