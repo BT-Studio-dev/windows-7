@@ -1,2 +1,66 @@
-# windows-7-
-windows 7 iso work
+# Windows 7 SP1 Ultimate x64 — ISO, verification & update fix
+
+Everything around the ISO **`en_windows_7_ultimate_with_sp1_x64_dvd_u_677332.iso`** — download it, verify it, check your PC is ready, and fix updates after install. PowerShell 2.0+ compatible (runs on a bare Windows 7, no admin needed).
+
+## Files in this repo
+
+| File | What it does |
+|------|--------------|
+| `Download-Win7ISO.ps1` | Downloads the ISO (fresh os.click link every run), verifies size + SHA-1 + MD5 + SHA-256, prints size in **GB and MB** |
+| `Check-System.ps1` | Checks **CPU / RAM / disk / GPU** against the official Windows 7 x64 requirements — PASS/FAIL verdict |
+| `KB-UPDATE-FIX.md` | The manual **KB list** that makes Windows Update work again, in numbered install order |
+
+## The ISO — verified facts
+
+| Fact | Value |
+|------|-------|
+| File | `en_windows_7_ultimate_with_sp1_x64_dvd_u_677332.iso` |
+| Edition | Windows 7 **Ultimate**, **Service Pack 1**, build **7601.17514** |
+| Language / Arch | English / **x64 (64-bit)** |
+| **Exact size** | **3,320,903,680 bytes** |
+| In GB & MB | **3.09 GB** (Windows/Explorer style) = **3,167 MB** — decimal (SI): **3.32 GB** = **3,320.9 MB** |
+| SHA-1 | `36AE90DEFBAD9D9539E649B193AE573B77A71C83` |
+| MD5 | `C9F7ECB768ACB82DAACF5030E14B271E` |
+| SHA-256 | `36F4FA2416D0982697AB106E3A72D2E120DBCDB6CC54FD3906D06120D0653808` |
+| Already included | **SP1** + installation hotfix **KB2534111** (the `u` in the filename) — verified May 2011 media refresh |
+
+**"2009 Windows 7"?** The *original* 2009 Windows 7 is build **7600.16385** — a different file. This ISO is the **SP1 media refresh (2011)**: same product, but SP1 is already baked in, so you never install SP1 separately. It's the one everybody should use.
+
+**"3.00 GB"?** No — the real file is **3.09 GB (3,167 MB)**. If a download shows 3.00 GB or another number, it's truncated or wrong; the verifier script will catch it.
+
+## Download
+
+- **OS.click page (free, no keys needed):** https://os.click/en/Windows:Windows_7:7601.17514:Ultimate:en:x64 — every visit hands out a **fresh** `dl.os.click` link (old ones expire; e.g. a link from 2025-12-24 lasted ~1 day). Free forever, nothing to fix.
+- **Mirror:** https://archive.org/details/en_windows_7_ultimate_with_sp1_x64_dvd_u_677332_202412 (also https://archive.org/details/win-7-ult-sp-1-english-x-64_202310)
+- **Official Microsoft metadata to cross-check:** https://www.heidoc.net/php/myvsdump_details.php?id=P1241F46948Ax64Len
+
+### Quick start
+
+```bat
+:: 1. Is this PC ready for Windows 7 x64? (CPU, RAM, disk)
+powershell -ExecutionPolicy Bypass -File .\Check-System.ps1
+
+:: 2. Download + verify (grabs a fresh link automatically, ~3.09 GB)
+powershell -ExecutionPolicy Bypass -File .\Download-Win7ISO.ps1
+
+:: ...or paste your own fresh link from the os.click page:
+powershell -ExecutionPolicy Bypass -File .\Download-Win7ISO.ps1 -Url "https://dl.os.click/....iso?md5=...&expires=..."
+
+:: 3. Verify a file you already downloaded:
+powershell -ExecutionPolicy Bypass -File .\Download-Win7ISO.ps1 -VerifyOnly
+```
+
+Verify manually instead (Windows built-in):
+```bat
+certutil -hashfile en_windows_7_ultimate_with_sp1_x64_dvd_u_677332.iso SHA1
+```
+
+## After download
+
+1. **Bootable USB:** [Rufus](https://rufus.ie) → select the ISO → MBR + BIOS (or UEFI-CSM for old PCs) → write. Or the old [Windows USB/DVD Download Tool](https://support.microsoft.com/help/9780).
+2. **DVD:** 3.09 GB fits a **single-layer 4.7 GB DVD±R** — just burn the ISO image.
+3. **Install** → then follow **`KB-UPDATE-FIX.md`**: KB3020369 → KB3172605 → KB3138612 → KB4490628 → KB4474419 → KB4536952 → **KB4534310** (the final free update).
+
+## Keys — the honest note
+
+There are **no free keys** and no infinite-activation fixes here, and there won't be. Windows 7 needs a genuine license (an old retail/OEM sticker key from a retired PC still activates fine online). Everything else — download, verify, install, update fix — is fully covered above.
