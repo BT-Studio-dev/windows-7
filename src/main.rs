@@ -105,10 +105,12 @@ fn parse_opts(a: &[String]) -> Opts {
 }
 
 fn usage() {
-    println!("win7iso 1.2 - Windows 7 SP1 Ultimate x64 ISO tool (runs on Windows 7, low CPU/RAM)");
+    println!("win7iso 1.3 - Windows 7 SP1 Ultimate x64 ISO tool (runs on Windows 7, low CPU/RAM)");
     println!("");
     println!("  win7iso check              CPU / RAM / disk check for Windows 7 x64");
     println!("  win7iso win11              Windows 11 eligibility check (TPM / Secure Boot / CPU list / RAM / disk)");
+    println!("  win7iso dll                check DLL dependencies of this exe (or -f OTHER.exe) - real missing-.dll check");
+    println!("  win7iso webview2           detect the installed WebView2 runtime + Windows 7 install/update info");
     println!("  win7iso download           fresh os.click link + download the 3.09 GB ISO (resumable)");
     println!("  win7iso verify             size (3,320,903,680 bytes) + SHA-1 + MD5 + SHA-256");
     println!("  win7iso all                download + verify");
@@ -139,15 +141,17 @@ fn interactive(agent: &Agent) -> i32 {
     loop {
         println!("");
         println!("=====================================================");
-        println!("  win7iso 1.2 - Windows 7 SP1 Ultimate x64 ISO tool");
+        println!("  win7iso 1.3 - Windows 7 SP1 Ultimate x64 ISO tool");
         println!("=====================================================");
         println!("  1) Check this PC for Windows 7 x64   (CPU / RAM / disk)");
         println!("  2) Check Windows 11 eligibility      (TPM / Secure Boot / CPU)");
-        println!("  3) Download the ISO                  (fresh link, 3.09 GB, resumable)");
-        println!("  4) Verify the ISO                    (size + SHA-1 / MD5 / SHA-256)");
-        println!("  5) Download + verify");
-        println!("  6) Show the KB update-fix list");
-        println!("  7) Command line help");
+        println!("  3) Check DLL dependencies            (is a 'missing .dll' error real?)");
+        println!("  4) WebView2 runtime check            (Win7 install / update info)");
+        println!("  5) Download the ISO                  (fresh link, 3.09 GB, resumable)");
+        println!("  6) Verify the ISO                    (size + SHA-1 / MD5 / SHA-256)");
+        println!("  7) Download + verify");
+        println!("  8) Show the KB update-fix list");
+        println!("  9) Command line help");
         println!("  0) Exit");
         print!("Choice: ");
         let _ = std::io::Write::flush(&mut std::io::stdout());
@@ -159,11 +163,13 @@ fn interactive(agent: &Agent) -> i32 {
         match ch.trim() {
             "1" => last_code = cmd_check(),
             "2" => last_code = cmd_win11(),
-            "3" => last_code = cmd_download(agent, &[]),
-            "4" => last_code = cmd_verify(&[]),
-            "5" => last_code = cmd_all(agent, &[]),
-            "6" => last_code = cmd_kb(),
-            "7" => {
+            "3" => last_code = cmd_dll(&[]),
+            "4" => last_code = cmd_webview2(),
+            "5" => last_code = cmd_download(agent, &[]),
+            "6" => last_code = cmd_verify(&[]),
+            "7" => last_code = cmd_all(agent, &[]),
+            "8" => last_code = cmd_kb(),
+            "9" => {
                 usage();
                 last_code = 0;
             }
@@ -628,6 +634,7 @@ mod win11check {
     const KEY_READ: u32 = 0x2_0019;
     const REG_DWORD: u32 = 4;
     const OPEN_EXISTING: u32 = 3;
+    use windows_sys::Win32::System::Registry::HKEY_CURRENT_USER;
 
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -658,6 +665,52 @@ mod win11check {
             }
             Some(data)
         }
+    }
+
+    fn reg_string_with(root: HKEY, subkey: &str, value: &str) -> Option<String> {
+        unsafe {
+            let mut hkey: HKEY = std::ptr::null_mut();
+            let sk = wide(subkey);
+            if RegOpenKeyExW(root, sk.as_ptr(), 0, KEY_READ, &mut hkey) != 0 {
+                return None;
+            }
+            let vn = wide(value);
+            let mut vtype: u32 = 0;
+            let mut buf = [0u8; 512];
+            let mut cb: u32 = buf.len() as u32;
+            let rc = RegQueryValueExW(
+                hkey,
+                vn.as_ptr(),
+                std::ptr::null_mut(),
+                &mut vtype,
+                buf.as_mut_ptr(),
+                &mut cb,
+            );
+            RegCloseKey(hkey);
+            if rc != 0 || (vtype != 1 && vtype != 2) {
+                return None;
+            }
+            let mut units: Vec<u16> = Vec::new();
+            let n = (cb as usize) / 2;
+            for i in 0..n.min(256) {
+                let lo = buf[i * 2] as u16;
+                let hi = (buf[i * 2 + 1] as u16) << 8;
+                let c = lo | hi;
+                if c == 0 {
+                    break;
+                }
+                units.push(c);
+            }
+            Some(String::from_utf16_lossy(&units))
+        }
+    }
+
+    pub fn reg_string_hklm(subkey: &str, value: &str) -> Option<String> {
+        reg_string_with(HKEY_LOCAL_MACHINE, subkey, value)
+    }
+
+    pub fn reg_string_hkcu(subkey: &str, value: &str) -> Option<String> {
+        reg_string_with(HKEY_CURRENT_USER, subkey, value)
     }
 
     /// Some(true) = TPM device exists, Some(false) = no TPM device, None = unknown.
@@ -925,6 +978,272 @@ fn cmd_kb() -> i32 {
     0
 }
 
+// ---------------------------------------------------------------------------
+// DLL dependency check: parse the PE import table and verify every imported
+// DLL really exists on this system. Answers "is this missing-.dll error real?"
+// ---------------------------------------------------------------------------
+fn rd_u16(d: &[u8], off: usize) -> Option<u16> {
+    if off + 2 <= d.len() {
+        Some(u16::from_le_bytes([d[off], d[off + 1]]))
+    } else {
+        None
+    }
+}
+
+fn rd_u32(d: &[u8], off: usize) -> Option<u32> {
+    if off + 4 <= d.len() {
+        Some(u32::from_le_bytes([d[off], d[off + 1], d[off + 2], d[off + 3]]))
+    } else {
+        None
+    }
+}
+
+fn pe_import_dlls(path: &Path) -> Result<(&'static str, Vec<String>), String> {
+    let data = std::fs::read(path).map_err(|e| format!("cannot read {}: {}", path.display(), e))?;
+    if data.len() < 64 || &data[0..2] != b"MZ" {
+        return Err("not a PE file (no MZ header)".into());
+    }
+    let pe = rd_u32(&data, 0x3C).ok_or("truncated PE")? as usize;
+    if pe + 6 > data.len() || &data[pe..pe + 4] != b"PE\0\0" {
+        return Err("not a PE file (no PE signature)".into());
+    }
+    let coff = pe + 4;
+    let machine = rd_u16(&data, coff).ok_or("truncated COFF")?;
+    let mach = match machine {
+        0x8664 => "x64",
+        0x014C => "x86",
+        _ => "other",
+    };
+    let nsec = rd_u16(&data, coff + 2).ok_or("truncated COFF")? as usize;
+    let optsz = rd_u16(&data, coff + 16).ok_or("truncated COFF")? as usize;
+    let opt = coff + 20;
+    let magic = rd_u16(&data, opt).ok_or("truncated optional header")?;
+    // import directory = data directory index 1 (RVA, size)
+    let dir_off = match magic {
+        0x20B => opt + 112 + 8, // PE32+: dirs start at opt+112, each 8 bytes
+        0x10B => opt + 96 + 8,  // PE32
+        _ => return Err(format!("unknown optional header magic {:#x}", magic)),
+    };
+    let import_rva = rd_u32(&data, dir_off).ok_or("truncated data dirs")?;
+    if import_rva == 0 {
+        return Ok((mach, Vec::new()));
+    }
+    let rva_to_off = |rva: u32| -> Option<usize> {
+        for i in 0..nsec {
+            let e = opt + optsz + i * 40;
+            let vs = rd_u32(&data, e + 8)? as u64;
+            let va = rd_u32(&data, e + 12)? as u64;
+            let rs = rd_u32(&data, e + 16)? as u64;
+            let pr = rd_u32(&data, e + 20)? as u64;
+            let vsize = if vs == 0 { rs } else { vs };
+            if rva as u64 >= va && rva as u64 < va + vsize {
+                return Some((rva as u64 - va + pr) as usize);
+            }
+        }
+        None
+    };
+    let mut dlls = Vec::new();
+    let mut desc = rva_to_off(import_rva).ok_or("bad import RVA")?;
+    loop {
+        let oft = match rd_u32(&data, desc) { Some(v) => v, None => break };
+        let name_rva = match rd_u32(&data, desc + 12) { Some(v) => v, None => break };
+        if oft == 0 && name_rva == 0 {
+            break;
+        }
+        if let Some(no) = rva_to_off(name_rva) {
+            let end = data[no..].iter().position(|&b| b == 0).map(|p| no + p).unwrap_or(no + 64);
+            let s = String::from_utf8_lossy(&data[no..end.min(data.len())]).to_string();
+            if !s.is_empty() {
+                dlls.push(s);
+            }
+        }
+        desc += 20;
+        if dlls.len() > 64 || desc >= data.len() {
+            break;
+        }
+    }
+    Ok((mach, dlls))
+}
+
+#[cfg(windows)]
+fn dll_system_dir(mach: &str) -> PathBuf {
+    let windir = env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
+    if mach == "x86" {
+        PathBuf::from(windir).join("SysWOW64")
+    } else {
+        PathBuf::from(windir).join("System32")
+    }
+}
+
+#[cfg(windows)]
+fn dll_hint(name: &str) -> Option<&'static str> {
+    let n = name.to_uppercase();
+    if n.starts_with("API-MS-WIN-") || n.starts_with("EXT-MS-") {
+        Some("API-set stub - resolved by the OS loader; if THIS shows as missing the OS itself is broken")
+    } else if n.starts_with("VCRUNTIME140") || n.starts_with("MSVCP140") || n.starts_with("CONCRT140") {
+        Some("Visual C++ runtime - install the VC++ 2015-2022 Redistributable (x64) from microsoft.com")
+    } else if n == "WEBVIEW2LOADER.DLL" {
+        Some("WebView2 loader - the app must ship it next to the exe, or install the WebView2 runtime (win7iso webview2)")
+    } else if n == "D3DCOMPILER_47.DLL" || n == "DWRITE.DLL" {
+        Some("ships via Windows Update (KB2670838 on Windows 7)")
+    } else {
+        None
+    }
+}
+
+fn cmd_dll(a: &[String]) -> i32 {
+    let o = parse_opts(a);
+    let file = o
+        .file
+        .unwrap_or_else(|| env::current_exe().unwrap_or_else(|_| PathBuf::from("win7iso.exe")));
+    println!("--- DLL dependency check ---");
+    let (mach, dlls) = match pe_import_dlls(&file) {
+        Ok(v) => v,
+        Err(e) => {
+            println!("[FAIL] {}", e);
+            return 1;
+        }
+    };
+    println!("File     : {}", file.display());
+    println!("Platform : {}", mach);
+    println!("Imports  : {} DLLs", dlls.len());
+    println!("");
+
+    #[cfg(windows)]
+    {
+        let sysdir = dll_system_dir(mach);
+        let mut missing: Vec<String> = Vec::new();
+        for d in &dlls {
+            let present =
+                sysdir.join(d).exists() || file.parent().map(|p| p.join(d).exists()).unwrap_or(false);
+            if present {
+                println!("  [OK]      {}", d);
+            } else {
+                println!("  [MISSING] {}", d);
+                if let Some(h) = dll_hint(d) {
+                    println!("              -> {}", h);
+                }
+                missing.push(d.clone());
+            }
+        }
+        println!("");
+        if dlls.is_empty() {
+            println!("This file imports no DLLs.");
+            0
+        } else if missing.is_empty() {
+            println!("VERDICT: ALL DLL dependencies are present.");
+            println!("A 'missing .dll' error for THIS exe is NOT real. If some other program shows it,");
+            println!("check that program instead:  win7iso dll -f C:\\path\\to\\program.exe");
+            0
+        } else {
+            println!("VERDICT: {} DLL(s) really are missing -> the error is real.", missing.len());
+            println!("Install the components listed above (all system DLLs should already exist).");
+            1
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        println!("(present/missing check runs on Windows; DLL imports parsed here:)");
+        for d in &dlls {
+            println!("  {}", d);
+        }
+        0
+    }
+}
+
+// ---------------------------------------------------------------------------
+// WebView2 runtime check (registry detection) + Windows 7 install/update info
+// ---------------------------------------------------------------------------
+fn ver_major(pv: &str) -> Option<u32> {
+    pv.split('.').next().and_then(|s| s.trim().parse().ok())
+}
+
+const WEBVIEW2_GUID: &str = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
+
+#[cfg(windows)]
+fn webview2_installed() -> Option<(String, &'static str)> {
+    use win11check::{reg_string_hklm, reg_string_hkcu};
+    let keys: [(&str, &str); 3] = [
+        (
+            &format!("SOFTWARE\\Microsoft\\EdgeUpdate\\Clients\\{}", WEBVIEW2_GUID),
+            "HKLM (64-bit view)",
+        ),
+        (
+            &format!("SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\{}", WEBVIEW2_GUID),
+            "HKLM (32-bit view)",
+        ),
+        (
+            &format!("Software\\Microsoft\\EdgeUpdate\\Clients\\{}", WEBVIEW2_GUID),
+            "HKCU (per-user)",
+        ),
+    ];
+    for (k, src) in keys.iter() {
+        let pv = if src.starts_with("HKLM") {
+            reg_string_hklm(k, "pv")
+        } else {
+            reg_string_hkcu(k, "pv")
+        };
+        if let Some(v) = pv {
+            return Some((v, src));
+        }
+    }
+    None
+}
+
+fn cmd_webview2() -> i32 {
+    println!("--- WebView2 runtime check ---");
+    #[cfg(windows)]
+    let code = match webview2_installed() {
+        Some((v, src)) => {
+            println!("  Installed : version {}  ({})", v, src);
+            match ver_major(&v) {
+                Some(m) if m <= 109 => {
+                    println!("  [OK] works on Windows 7. This runtime is FROZEN: 109 is the last");
+                    println!("       version ever supporting Windows 7 (last security build 109.0.1518.140,");
+                    println!("       critical fixes ended Oct 2023). It still runs fine.");
+                    0
+                }
+                Some(m) => {
+                    println!("  [WARN] version {} is NEWER than 109 - versions above 109 do NOT run", m);
+                    println!("         on Windows 7 (Fixed versions >109 fail to start). This looks like a");
+                    println!("         newer OS or a leftover install.");
+                    2
+                }
+                None => {
+                    println!("  [CHECK] version string '{}' not parseable", v);
+                    2
+                }
+            }
+        }
+        None => {
+            println!("  [MISSING] WebView2 runtime not found.");
+            1
+        }
+    };
+    #[cfg(not(windows))]
+    let code = {
+        println!("  (registry detection runs on Windows)");
+        2
+    };
+    println!("");
+    println!("Windows 7 facts (Microsoft Edge Blog, Dec 2022 / Jan 2023):");
+    println!("  - WebView2 Runtime 109 is the LAST version supporting Windows 7/8.1.");
+    println!("  - Installing the Evergreen runtime on Windows 7 now installs version 109");
+    println!("    by design (the bootstrapper is the 'fix' - it cannot install newer).");
+    println!("  - Fixed Version packages above 109 fail to start on Windows 7.");
+    println!("  - No new features or security updates after Oct 10, 2023 for Win7 runtimes.");
+    println!("");
+    println!("How to install / 'update' on Windows 7:");
+    println!("  1) Evergreen Bootstrapper: https://developer.microsoft.com/en-us/microsoft-edge/webview2");
+    println!("     (MicrosoftEdgeWebview2Setup.exe -> installs 109 on Windows 7)");
+    println!("  2) Final updated build, from the Microsoft Update Catalog:");
+    println!("     https://www.catalog.update.microsoft.com/Search.aspx?q=webview2%20Runtime%20version%20109");
+    println!("     pick 'Version 109 Update for x64 based Editions (Build 109.0.1518.140)'");
+    println!("");
+    println!("Note: win7iso does NOT need WebView2 at all - it is a pure console tool.");
+    code
+}
+
 fn cmd_download(agent: &Agent, a: &[String]) -> i32 {
     let o = parse_opts(a);
     let url = if o.url.is_empty() {
@@ -1020,6 +1339,8 @@ fn main() {
         "check" => cmd_check(),
         "win11" => cmd_win11(),
         "kb" => cmd_kb(),
+        "dll" => cmd_dll(&args[2..]),
+        "webview2" => cmd_webview2(),
         "download" => cmd_download(&agent, &args[2..]),
         "verify" => cmd_verify(&args[2..]),
         "all" => cmd_all(&agent, &args[2..]),
@@ -1077,5 +1398,19 @@ mod tests {
         assert_eq!(gib(1024 * 1024 * 1024), 1.0);
         assert_eq!(mib(1024 * 1024 * 1024), 1024.0);
         assert_eq!(ISO_SIZE, 3_320_903_680);
+    }
+
+    #[test]
+    fn version_parsing() {
+        assert_eq!(ver_major("109.0.1518.140"), Some(109));
+        assert_eq!(ver_major("140.0.3360.1"), Some(140));
+        assert_eq!(ver_major("1.0.66.34"), Some(1));
+        assert_eq!(ver_major(""), None);
+        assert_eq!(ver_major("abc"), None);
+    }
+
+    #[test]
+    fn pe_parser_rejects_garbage() {
+        assert!(pe_import_dlls(Path::new("does-not-exist.exe")).is_err());
     }
 }

@@ -99,6 +99,21 @@ win7iso download --url "https://dl.os.click/....iso?md5=...&expires=..."
 
 **Build it yourself** (any PC with Rust + mingw-w64): `cargo build --release --target x86_64-pc-windows-gnu`
 
+## "Missing .dll" errors + WebView2 (v1.3)
+
+**Is a missing-.dll error real?** — `win7iso dll` parses the PE import table of `win7iso.exe` itself (or any program: `win7iso dll -f C:\path\to\prog.exe`), then checks every imported DLL against `System32`/`SysWOW64`:
+- all present → verdict **"the error is NOT real for this exe"** (it comes from another program — check that one instead)
+- something missing → verdict **"the error is real"**, with the fix printed: `VCRUNTIME140/MSVCP140` → install the **VC++ 2015–2022 Redistributable (x64)**; `WebView2Loader.dll` → the app must ship it next to its exe / install the WebView2 runtime; `D3DCOMPILER_47`/`DWrite` on Win7 → **KB2670838** via Windows Update.
+
+`win7iso.exe` itself imports **only standard Windows DLLs** (kernel32/advapi32/ws2_32/msvcrt/ntdll/bcrypt…) — all present on Windows 7 SP1. It needs **no .NET, no VC++ redist, no WebView2**.
+
+**WebView2 on Windows 7 — the real situation** (Microsoft Edge Blog, Dec 2022):
+- **Runtime 109 is the last version that supports Windows 7/8.1** — no 110+ ever will.
+- Installing the **Evergreen Bootstrapper** on Win7 today installs **109 by design** (that's the built-in "fix" — Microsoft made post-EOL installs fall back to 109).
+- **Fixed Version packages above 109 fail to start** on Windows 7 — don't chase newer ones.
+- No features/security updates after **Oct 10, 2023**; the final updated build is **109.0.1518.140** (Sep 2023) — grab it from the [Update Catalog](https://www.catalog.update.microsoft.com/Search.aspx?q=webview2%20Runtime%20version%20109) (x64, ~143 MB) or via the [bootstrapper](https://developer.microsoft.com/en-us/microsoft-edge/webview2).
+- `win7iso webview2` detects the installed runtime (HKLM/HKCU EdgeUpdate registry, per Microsoft's official detection method) and prints exactly this verdict for your machine.
+
 ## Windows 11 instead?
 
 `Check-Win11.ps1` gives the **SUPPORTED / NOT SUPPORTED** verdict for Windows 11 on the same PC: TPM 2.0, UEFI + Secure Boot capable, 2+ core 64-bit CPU on Microsoft's supported list (best-effort offline check), 4 GB RAM, 64 GB storage, DirectX 12 / WDDM 2.0 GPU. Both check scripts run on Windows 7 *and* copy cleanly to Windows 10/11 (PowerShell 2.0 through 7).
