@@ -1245,9 +1245,9 @@ fn download_bootstrapper() -> i32 {
             println!("");
             println!("Now run it: double-click MicrosoftEdgeWebview2Setup.exe, or from cmd:");
             println!("  MicrosoftEdgeWebview2Setup.exe /silent /install");
-            println!("(it contacts Microsoft, gets told \"this PC is Windows 7\" and installs");
-            println!(" runtime 109 - the last version that works here).");
-            println!("Then re-run  win7iso webview2  to confirm it shows [OK].");
+            println!("(NOTE, verified Dec 2026: the CURRENT bootstrapper engine itself can pop");
+            println!(" 'PackageIdFromFullName ... KERNEL32' on Windows 7. If that happens,");
+            println!(" use the Update Catalog Build 109.0.1518.78 route - see  win7iso webview2 ).");
             0
         }
         Err(e) => {
@@ -1308,15 +1308,24 @@ fn cmd_webview2(a: &[String]) -> i32 {
     println!("  - Fixed Version packages above 109 fail to start on Windows 7.");
     println!("  - No new features or security updates after Oct 10, 2023 for Win7 runtimes.");
     println!("");
-    println!("How to install on Windows 7:");
-    println!("  1) ONLINE on this PC (RECOMMENDED - Microsoft serves Win7-compatible bits):");
-    println!("     run:  win7iso webview2 --fix      (downloads the ~1.8 MB bootstrapper for you)");
-    println!("     then run MicrosoftEdgeWebview2Setup.exe (this folder) -> installs 109.");
-    println!("  2) OFFLINE, via the Update Catalog: WARNING - the 109.0.1518.140 package's");
-    println!("     updater wrapper (MicrosoftEdgeUpdate.exe) imports a Windows 8+ API");
-    println!("     (PackageIdFromFullName) and pops 'Entry Point Not Found' on Windows 7.");
-    println!("     If that popup appears, the package cannot install on Win7 - use option 1.");
-    println!("     catalog: https://www.catalog.update.microsoft.com/Search.aspx?q=webview2%20Runtime%20version%20109");
+    println!("How to install on Windows 7 (VERIFIED after the 2026 updater breakage):");
+    println!("  WORKING route - Update Catalog, Build 109.0.1518.78 (2023-era installer):");
+    println!("    https://www.catalog.update.microsoft.com/Search.aspx?q=webview2%20Runtime%20version%20109");
+    println!("    pick 'Version 109 Update for x64 based Editions (Build 109.0.1518.78)'");
+    println!("    (~143 MB). It downloads a .cab - extract it, then run the inner exe:");
+    println!("      expand MicrosoftEdgeWebView2RuntimeInstaller.cab -F:* .");
+    println!("      -> microsoftedgestandaloneinstallerx64_402402f6...exe  (run this)");
+    println!("    its installer engine predates the Win8+-only PackageIdFromFullName API,");
+    println!("    so it installs runtime 109.0.1518.78 on Windows 7 without the popup.");
+    println!("    (inner exe SHA-1: 402402F6BB4B801FFDD039705423F20DBB347CD6)");
+    println!("  KNOWN BROKEN on Win7 (both pop 'PackageIdFromFullName ... KERNEL32'):");
+    println!("    - the Evergreen Bootstrapper (its current updater engine is Win8+)");
+    println!("    - the catalog 'Build 109.0.1518.140' package (newer updater wrapper)");
+    println!("  FALLBACK without any installer: Fixed Version 109 as plain files");
+    println!("    (nuget.org: Microsoft.WebView2.FixedVersionRuntime.109.0.1518.78.x64,");
+    println!("    .nupkg = zip -> extract -> setx WEBVIEW2_BROWSER_EXECUTABLE_FOLDER <folder");
+    println!("    containing msedgewebview2.exe>. Not registry-registered: apps find it via");
+    println!("    that env var, and 'win7iso webview2' will still say MISSING - expected.)");
     println!("  Do NOT use Fixed Version packages above 109 on Windows 7 - they fail to start.");
     println!("");
     println!("Note: win7iso does NOT need WebView2 at all - it is a pure console tool.");
