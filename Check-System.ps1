@@ -24,6 +24,38 @@ function Write-Row([string]$Item, [string]$Detail, [string]$Verdict, [string]$Co
     Write-Host (": {0}" -f $Detail)
 }
 
+function Get-WmiCompat {
+    # Works everywhere: prefers CIM (PowerShell 7 / Windows 10/11), falls back to WMI (PowerShell 2/5 on Windows 7).
+    param([string]$Class, [string]$Filter, [string]$Namespace)
+    $result = @()
+    if (Get-Command Get-CimInstance -ErrorAction SilentlyContinue) {
+        try {
+            if ($Namespace -and $Filter) {
+                $result = @(Get-CimInstance -Namespace $Namespace -ClassName $Class -Filter $Filter -ErrorAction SilentlyContinue)
+            } elseif ($Namespace) {
+                $result = @(Get-CimInstance -Namespace $Namespace -ClassName $Class -ErrorAction SilentlyContinue)
+            } elseif ($Filter) {
+                $result = @(Get-CimInstance -ClassName $Class -Filter $Filter -ErrorAction SilentlyContinue)
+            } else {
+                $result = @(Get-CimInstance -ClassName $Class -ErrorAction SilentlyContinue)
+            }
+        } catch { $result = @() }
+        if ($result.Count -gt 0) { return $result }
+    }
+    try {
+        if ($Namespace -and $Filter) {
+            $result = @(Get-WmiObject -Namespace $Namespace -Class $Class -Filter $Filter -ErrorAction SilentlyContinue)
+        } elseif ($Namespace) {
+            $result = @(Get-WmiObject -Namespace $Namespace -Class $Class -ErrorAction SilentlyContinue)
+        } elseif ($Filter) {
+            $result = @(Get-WmiObject -Class $Class -Filter $Filter -ErrorAction SilentlyContinue)
+        } else {
+            $result = @(Get-WmiObject -Class $Class -ErrorAction SilentlyContinue)
+        }
+    } catch { $result = @() }
+    return $result
+}
+
 Write-Host ""
 Write-Host "=====================================================" -ForegroundColor Cyan
 Write-Host "  System check for Windows 7 SP1 Ultimate x64 install" -ForegroundColor Cyan
@@ -37,7 +69,7 @@ Write-Host "--- CPU ---"
 $cpuOk = $false
 $cpu64 = $false
 try {
-    $cpus = Get-WmiObject Win32_Processor
+    $cpus = Get-WmiCompat -Class "Win32_Processor"
     foreach ($c in $cpus) {
         $ghz = [Math]::Round($c.MaxClockSpeed / 1000.0, 2)
         $desc = "$($c.Name) / $($c.Description)"
@@ -71,11 +103,11 @@ Write-Host "--- RAM ---"
 $ramBytes = 0
 $ramOk = $false
 try {
-    $cs = Get-WmiObject Win32_ComputerSystem
+    $cs = Get-WmiCompat -Class "Win32_ComputerSystem"
     $ramBytes = [long]$cs.TotalPhysicalMemory
     Write-Host ("  Installed : {0} GB ({1:N0} bytes)" -f (Format-GB $ramBytes), $ramBytes)
     try {
-        $sticks = Get-WmiObject Win32_PhysicalMemory
+        $sticks = Get-WmiCompat -Class "Win32_PhysicalMemory"
         foreach ($s in $sticks) {
             Write-Host ("  Module    : {0} GB @ {1} MHz" -f (Format-GB ([long]$s.Capacity)), $s.ConfiguredClockSpeed)
         }
@@ -101,7 +133,7 @@ Write-Host ""
 Write-Host "--- Disk (fixed drives) ---"
 $diskOk = $false
 try {
-    $disks = Get-WmiObject Win32_LogicalDisk -Filter "DriveType = 3"
+    $disks = Get-WmiCompat -Class "Win32_LogicalDisk" -Filter "DriveType = 3"
     foreach ($d in $disks) {
         $freeGB  = Format-GB ([long]$d.FreeSpace)
         $sizeGB  = Format-GB ([long]$d.Size)
@@ -125,7 +157,7 @@ try {
 Write-Host ""
 Write-Host "--- Graphics (report only) ---"
 try {
-    $gpus = Get-WmiObject Win32_VideoController
+    $gpus = Get-WmiCompat -Class "Win32_VideoController"
     foreach ($g in $gpus) {
         $vram = ""
         if ($g.AdapterRAM -ne $null) { $vram = ", $((Format-GB ([long]$g.AdapterRAM))) GB VRAM" }
@@ -142,7 +174,7 @@ try {
 Write-Host ""
 Write-Host "--- Current OS (info) ---"
 try {
-    $os = Get-WmiObject Win32_OperatingSystem
+    $os = Get-WmiCompat -Class "Win32_OperatingSystem"
     $arch = ""
     try { $arch = $os.OSArchitecture } catch { $arch = "" }
     if (-not $arch) {

@@ -60,6 +60,8 @@ Pick the **x64** package in the catalog, download the `Windows6.1-KBxxxxxxx-x64.
 
 `/norestart` + one manual reboot between stages is easier than letting each one reboot your PC.
 
+**Downloading on a modern PC and copying over:** the standard offline method. The Microsoft Update Catalog works fine on Windows 10/11 — download all the `.msu` files there (any browser), put them on a USB stick, copy them to the Windows 7 machine, and install with `wusa.exe` or a double-click. The Windows 7 box needs no internet until the final Windows Update pass.
+
 **Check what's installed** after each stage:
 ```bat
 wmic qfe get HotFixID,InstalledOn
