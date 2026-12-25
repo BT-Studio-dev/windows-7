@@ -43,7 +43,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             $lc = Get-Content cargo-build.log
             $picked = @()
-            $picked += Select-String -Path cargo-build.log -Pattern 'error|edition2024|package `' | Select-Object -First 6 | ForEach-Object { "L$($_.LineNumber): $($_.Line)" }
+            $picked += Select-String -Path cargo-build.log -Pattern 'error' | Select-Object -First 4 | ForEach-Object { "L$($_.LineNumber): $($_.Line)" }
+            $picked += Select-String -Path cargo-build.log -Pattern 'Downloaded' | Select-Object -Last 6 | ForEach-Object { "L$($_.LineNumber): $($_.Line)" }
             $picked += $lc | Select-Object -Last 6
             foreach ($msg in ($picked | Select-Object -First 9)) {
               if ($msg -and $msg.Length -gt 900) { $msg = $msg.Substring(0, 900) }
