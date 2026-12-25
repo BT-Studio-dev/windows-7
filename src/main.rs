@@ -164,7 +164,7 @@ fn interactive(agent: &Agent) -> i32 {
             "1" => last_code = cmd_check(),
             "2" => last_code = cmd_win11(),
             "3" => last_code = cmd_dll(&[]),
-            "4" => last_code = cmd_webview2(),
+            "4" => last_code = cmd_webview2(&[]),
             "5" => last_code = cmd_download(agent, &[]),
             "6" => last_code = cmd_verify(&[]),
             "7" => last_code = cmd_all(agent, &[]),
@@ -1202,8 +1202,69 @@ fn webview2_installed() -> Option<(String, &'static str)> {
     None
 }
 
-fn cmd_webview2() -> i32 {
+fn download_bootstrapper() -> i32 {
+    const BOOTSTRAP_URL: &str = "https://go.microsoft.com/fwlink/p/?LinkId=2124703";
+    println!("Downloading the Evergreen Bootstrapper...");
+    println!("  {}", BOOTSTRAP_URL);
+    let agent = make_agent();
+    match agent.get(BOOTSTRAP_URL).call() {
+        Ok(resp) => {
+            let out = PathBuf::from("MicrosoftEdgeWebview2Setup.exe");
+            let file = match File::create(&out) {
+                Ok(f) => f,
+                Err(e) => {
+                    println!("[FAIL] cannot create {}: {}", out.display(), e);
+                    return 1;
+                }
+            };
+            let mut w = BufWriter::with_capacity(256 * 1024, file);
+            let mut reader = resp.into_reader();
+            let mut buf = vec![0u8; 64 * 1024];
+            let mut total: u64 = 0;
+            let mut h2 = Sha256::new();
+            loop {
+                let n = match reader.read(&mut buf) {
+                    Ok(0) => break,
+                    Ok(n) => n,
+                    Err(e) => {
+                        println!("[FAIL] download error: {}", e);
+                        return 1;
+                    }
+                };
+                if w.write_all(&buf[..n]).is_err() {
+                    println!("[FAIL] write error");
+                    return 1;
+                }
+                h2.update(&buf[..n]);
+                total += n as u64;
+            }
+            drop(w);
+            println!("Saved : {}", out.display());
+            println!("  size   : {} bytes", total);
+            println!("  sha256 : {}", hex(&h2.finalize()));
+            println!("");
+            println!("Now run it: double-click MicrosoftEdgeWebview2Setup.exe, or from cmd:");
+            println!("  MicrosoftEdgeWebview2Setup.exe /silent /install");
+            println!("(it contacts Microsoft, gets told \"this PC is Windows 7\" and installs");
+            println!(" runtime 109 - the last version that works here).");
+            println!("Then re-run  win7iso webview2  to confirm it shows [OK].");
+            0
+        }
+        Err(e) => {
+            println!("[FAIL] could not download: {}", e);
+            println!("Get it manually in a browser: {}", BOOTSTRAP_URL);
+            1
+        }
+    }
+}
+
+fn cmd_webview2(a: &[String]) -> i32 {
+    let wants_fix = a.iter().any(|s| s == "--fix" || s == "--get" || s == "--download");
     println!("--- WebView2 runtime check ---");
+    #[cfg(windows)]
+    let mut missing = false;
+    #[cfg(not(windows))]
+    let missing = false;
     #[cfg(windows)]
     let code = match webview2_installed() {
         Some((v, src)) => {
@@ -1229,6 +1290,7 @@ fn cmd_webview2() -> i32 {
         }
         None => {
             println!("  [MISSING] WebView2 runtime not found.");
+            missing = true;
             1
         }
     };
@@ -1237,6 +1299,7 @@ fn cmd_webview2() -> i32 {
         println!("  (registry detection runs on Windows)");
         2
     };
+
     println!("");
     println!("Windows 7 facts (Microsoft Edge Blog, Dec 2022 / Jan 2023):");
     println!("  - WebView2 Runtime 109 is the LAST version supporting Windows 7/8.1.");
@@ -1245,16 +1308,36 @@ fn cmd_webview2() -> i32 {
     println!("  - Fixed Version packages above 109 fail to start on Windows 7.");
     println!("  - No new features or security updates after Oct 10, 2023 for Win7 runtimes.");
     println!("");
-    println!("How to install / 'update' on Windows 7:");
-    println!("  1) Evergreen Bootstrapper (~1.8 MB, ONLINE - installs 109 on Win7 by design):");
-    println!("     https://go.microsoft.com/fwlink/p/?LinkId=2124703");
-    println!("     -> MicrosoftEdgeWebview2Setup.exe  (double-click, or /silent /install)");
-    println!("  2) OFFLINE (PC without internet): final updated build from the Update Catalog:");
-    println!("     https://www.catalog.update.microsoft.com/Search.aspx?q=webview2%20Runtime%20version%20109");
-    println!("     pick 'Version 109 Update for x64 based Editions (Build 109.0.1518.140)' (~143 MB)");
+    println!("How to install on Windows 7:");
+    println!("  1) ONLINE on this PC (RECOMMENDED - Microsoft serves Win7-compatible bits):");
+    println!("     run:  win7iso webview2 --fix      (downloads the ~1.8 MB bootstrapper for you)");
+    println!("     then run MicrosoftEdgeWebview2Setup.exe (this folder) -> installs 109.");
+    println!("  2) OFFLINE, via the Update Catalog: WARNING - the 109.0.1518.140 package's");
+    println!("     updater wrapper (MicrosoftEdgeUpdate.exe) imports a Windows 8+ API");
+    println!("     (PackageIdFromFullName) and pops 'Entry Point Not Found' on Windows 7.");
+    println!("     If that popup appears, the package cannot install on Win7 - use option 1.");
+    println!("     catalog: https://www.catalog.update.microsoft.com/Search.aspx?q=webview2%20Runtime%20version%20109");
     println!("  Do NOT use Fixed Version packages above 109 on Windows 7 - they fail to start.");
     println!("");
     println!("Note: win7iso does NOT need WebView2 at all - it is a pure console tool.");
+
+    if wants_fix {
+        println!("");
+        return download_bootstrapper();
+    }
+    if missing {
+        use std::io::IsTerminal;
+        if std::io::stdin().is_terminal() {
+            print!("Download the bootstrapper now (needs internet)? [y/N]: ");
+            let _ = std::io::Write::flush(&mut std::io::stdout());
+            let mut ans = String::new();
+            let _ = std::io::stdin().read_line(&mut ans);
+            if ans.trim().eq_ignore_ascii_case("y") || ans.trim().eq_ignore_ascii_case("yes") {
+                println!("");
+                return download_bootstrapper();
+            }
+        }
+    }
     code
 }
 
@@ -1354,7 +1437,7 @@ fn main() {
         "win11" => cmd_win11(),
         "kb" => cmd_kb(),
         "dll" => cmd_dll(&args[2..]),
-        "webview2" => cmd_webview2(),
+        "webview2" => cmd_webview2(&args[2..]),
         "download" => cmd_download(&agent, &args[2..]),
         "verify" => cmd_verify(&args[2..]),
         "all" => cmd_all(&agent, &args[2..]),
