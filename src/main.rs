@@ -785,14 +785,26 @@ fn cmd_check() -> i32 {
     } else {
         println!("[OK] CPU is x64-capable.");
     }
-    if info.ram < 2 * 1024 * 1024 * 1024 {
+    if info.ram >= 2 * 1024 * 1024 * 1024 {
+        println!("[OK] RAM meets the 2 GB minimum for x64 (4 GB+ recommended).");
+    } else if info.ram >= 1_862_000_000 {
+        // ~1.73 GiB+: a 2 GB stick with a slice reserved for on-board graphics
+        println!("[TIGHT] RAM: {:.2} GB visible = a 2 GB stick minus graphics reserve.", gib(info.ram));
+        println!("        x64 will install but is tight; the 32-bit (x86) ISO runs snappier here,");
+        println!("        or add RAM (DDR2 - cheap for this Core 2 Duo era).");
+    } else {
         println!("[FAIL] RAM below the 2 GB minimum for x64 (x86 ISO needs 1 GB).");
         ok = false;
-    } else {
-        println!("[OK] RAM meets the 2 GB minimum for x64 (4 GB+ recommended).");
     }
     if info.c_free < 20 * 1024 * 1024 * 1024 {
-        println!("[FAIL] C: has less than the 20 GB free needed for x64.");
+        println!("[FAIL] C: has less than the 20 GB free needed for an x64 IN-PLACE upgrade.");
+        println!("        Free space first:  cleanmgr (Clean up system files), uninstall unused");
+        println!("        programs, move big folders to another drive, 'powercfg -h off' (admin");
+        println!("        cmd) deletes hiberfil.sys and frees about the size of your RAM.");
+        println!("        PLANNING A CLEAN INSTALL? This matters less: setup formats C: anyway -");
+        println!("        what counts is the partition size ({:.2} GB total: {}), and you lose", gib(info.c_total),
+            if info.c_total >= 20 * 1024 * 1024 * 1024 { "OK" } else { "too small" });
+        println!("        everything on C: - back it up first.");
         ok = false;
     } else {
         println!("[OK] C: has the 20+ GB free needed for x64.");
