@@ -83,8 +83,15 @@ function Test-CpuSupported([string]$Name) {
     if ($c -match "Xeon") {
         if ($c -match "Gold|Platinum|Silver|Bronze") { return "yes" }
         if ($c -match "E-\d{4}") { return "yes" }
-        if ($c -match "v[2-9]") { return "yes" }
-        if ($c -match "E3|E5|E7") { return "no" }
+        if ($c -match "E3") {
+            if ($c -match "v[56]") { return "yes" }
+            if ($c -match "v[234]") { return "unsure" }
+            return "no"
+        }
+        if ($c -match "E5|E7") {
+            if ($c -match "v[2-6]") { return "yes" }
+            return "no"
+        }
         return "unsure"
     }
     if ($c -match "Celeron") { if ($c -match "[NJ]4\d{3}") { return "yes" } ; return "no" }
@@ -99,7 +106,7 @@ function Test-CpuSupported([string]$Name) {
     if ($c -match "Ryzen|Threadripper") { return "yes" }
     if ($c -match "EPYC") { return "yes" }
     if ($c -match "Athlon") { if ($c -match "Gold 31\d{2}|Silver 30\d{2}") { return "yes" } ; return "no" }
-    if ($c -match "Core 2|Pentium D|Celeron M|Turion|FX |A[468]-") { return "no" }
+    if ($c -match "Core 2|Pentium D|Celeron M|Turion|FX |A[468]-|A1[02]-|A12-") { return "no" }
     return "unsure"
 }
 

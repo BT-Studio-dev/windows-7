@@ -11,7 +11,7 @@ Everything around the ISO **`en_windows_7_ultimate_with_sp1_x64_dvd_u_677332.iso
 | `Check-System.ps1` | Checks **CPU / RAM / disk / GPU** against the official Windows 7 x64 requirements — PASS/FAIL verdict |
 | `Check-Win11.ps1` | Windows 11 eligibility check — **SUPPORTED / NOT SUPPORTED** verdict (TPM 2.0, Secure Boot, CPU generation, RAM, disk) |
 | `KB-UPDATE-FIX.md` | The manual **KB list** that makes Windows Update work again, in numbered install order |
-| `src/main.rs` + `Cargo.toml` | **Rust tool `win7iso`** — `check` (CPU/RAM/disk), `download` (fresh link, resumable), `verify` (size + SHA-1/MD5/SHA-256 in one pass) |
+| `src/main.rs` + `Cargo.toml` | **Rust tool `win7iso`** — `check` (CPU/RAM/disk), `win11` (TPM/Secure Boot/CPU-list eligibility), `download` (fresh link, resumable), `verify` (size + SHA-1/MD5/SHA-256 in one pass), `kb` (offline KB list) |
 | `.github/workflows/rust-build.yml` | Builds `win7iso.exe` **online on GitHub Actions** — a Windows 7-compatible x64 exe |
 
 ## The ISO — verified facts
@@ -77,9 +77,11 @@ The PowerShell scripts work everywhere; `win7iso` is the native Rust version: **
 **Use it on the Windows 7 PC:**
 ```bat
 win7iso check                              :: CPU / RAM / disk vs Win7 x64 requirements
+win7iso win11                              :: Windows 11 eligibility (TPM / Secure Boot / CPU list / RAM / disk)
 win7iso download                           :: fresh os.click link + resumable download
 win7iso verify                             :: size + SHA-1 + MD5 + SHA-256 (one pass)
 win7iso all                                :: download + verify
+win7iso kb                                 :: the KB update-fix list, offline reference
 win7iso download --url "https://dl.os.click/....iso?md5=...&expires=..."
 ```
 
