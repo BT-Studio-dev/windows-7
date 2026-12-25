@@ -52,14 +52,12 @@ jobs:
               foreach ($l in (Get-Content Cargo.lock)) {
                 if ($l -match '^\s*name = "([^"]+)"') { $cur = $Matches[1] }
                 elseif ($l -match '^\s*version = "([^"]+)"') { if ($cur) { $vers[$cur] = $Matches[1] } }
-                elseif ($l -match '^\s*"((?:icu|idna|url|webpki|zeroize|syn|windows-)[^"]*)"') { $edges += "$cur -> $($Matches[1])" }
+                elseif ($l -match '^\s*"([^"]+)"') { $edges += "$cur -> $($Matches[1])" }
               }
-              foreach ($n in @('ureq', 'url', 'idna', 'webpki-roots', 'icu_normalizer', 'icu_properties', 'icu_properties_data', 'syn')) {
-                if ($vers.ContainsKey($n)) { $picked += "HAS: $n v$($vers[$n])" }
-              }
-              foreach ($e in ($edges | Select-Object -First 9)) { $picked += "EDGE: $e" }
-              # edges are the priority - move them to the front
-              $picked = @($picked | Where-Object { $_ -match '^EDGE:' }) + @($picked | Where-Object { $_ -notmatch '^EDGE:' })
+              $intoIcu = $edges | Where-Object { $_ -match '-> (icu_|idna|webpki-roots|url|syn)' -and $_ -notmatch '^icu_' }
+              $rootEdges = $edges | Where-Object { $_ -match '^(ureq|url|idna|webpki-roots|rustls|ring|zerocopy|rustls-pki-types|zeroize) ->' }
+              foreach ($e in ($intoIcu | Select-Object -First 5)) { $picked += "INTO: $e" }
+              foreach ($e in ($rootEdges | Select-Object -First 5)) { $picked += "ROOT: $e" }
             } else {
               $picked += "no Cargo.lock produced"
             }
