@@ -1,0 +1,8 @@
+# Rust build output
+/target
+
+# Never commit big media: the ISO is 3.09 GB, GitHub caps files at 100 MB
+*.iso
+*.msu
+*.img
+*.wim

@@ -1,0 +1,42 @@
+name: Build win7iso (Windows 7 x64)
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up mingw-w64 (exes built with it run on plain Windows 7)
+        uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: MINGW64
+          update: false
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-binutils
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+
+      - name: Add mingw64 to PATH
+        shell: pwsh
+        run: Add-Content $env:GITHUB_PATH "${{ steps.msys2.outputs.msys2-location }}\mingw64\bin"
+
+      - name: Build win7iso.exe (x86_64-pc-windows-gnu -> runs on Windows 7 SP1 x64)
+        shell: pwsh
+        env:
+          CC_x86_64_pc_windows_gnu: C:\msys64\mingw64\bin\x86_64-w64-mingw32-gcc.exe
+          AR_x86_64_pc_windows_gnu: C:\msys64\mingw64\bin\x86_64-w64-mingw32-gcc-ar.exe
+          CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER: C:\msys64\mingw64\bin\x86_64-w64-mingw32-gcc.exe
+        run: cargo build --release --target x86_64-pc-windows-gnu
+
+      - name: Upload win7iso.exe (small exe - the 3.09 GB ISO is never committed)
+        uses: actions/upload-artifact@v4
+        with:
+          name: win7iso-win7-x64
+          path: target/x86_64-pc-windows-gnu/release/win7iso.exe

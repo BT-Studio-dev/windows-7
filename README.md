@@ -1,5 +1,6 @@
 # Windows 7 SP1 Ultimate x64 — ISO, verification & update fix
 
+[![Build win7iso](https://github.com/BT-Studio-dev/windows-7/actions/workflows/rust-build.yml/badge.svg)](https://github.com/BT-Studio-dev/windows-7/actions/workflows/rust-build.yml)
 Everything around the ISO **`en_windows_7_ultimate_with_sp1_x64_dvd_u_677332.iso`** — download it, verify it, check your PC is ready, and fix updates after install. PowerShell 2.0+ compatible (runs on a bare Windows 7, no admin needed).
 
 ## Files in this repo
@@ -10,6 +11,8 @@ Everything around the ISO **`en_windows_7_ultimate_with_sp1_x64_dvd_u_677332.iso
 | `Check-System.ps1` | Checks **CPU / RAM / disk / GPU** against the official Windows 7 x64 requirements — PASS/FAIL verdict |
 | `Check-Win11.ps1` | Windows 11 eligibility check — **SUPPORTED / NOT SUPPORTED** verdict (TPM 2.0, Secure Boot, CPU generation, RAM, disk) |
 | `KB-UPDATE-FIX.md` | The manual **KB list** that makes Windows Update work again, in numbered install order |
+| `src/main.rs` + `Cargo.toml` | **Rust tool `win7iso`** — `check` (CPU/RAM/disk), `download` (fresh link, resumable), `verify` (size + SHA-1/MD5/SHA-256 in one pass) |
+| `.github/workflows/rust-build.yml` | Builds `win7iso.exe` **online on GitHub Actions** — a Windows 7-compatible x64 exe |
 
 ## The ISO — verified facts
 
@@ -64,6 +67,23 @@ certutil -hashfile en_windows_7_ultimate_with_sp1_x64_dvd_u_677332.iso SHA1
 1. **Bootable USB:** [Rufus](https://rufus.ie) → select the ISO → MBR + BIOS (or UEFI-CSM for old PCs) → write. Or the old [Windows USB/DVD Download Tool](https://support.microsoft.com/help/9780).
 2. **DVD:** 3.09 GB fits a **single-layer 4.7 GB DVD±R** — just burn the ISO image.
 3. **Install** → then follow **`KB-UPDATE-FIX.md`**: KB3020369 → KB3172605 → KB3138612 → KB4490628 → KB4474419 → KB4536952 → **KB4534310** (the final free update).
+
+## Rust tool — win7iso (built online on GitHub)
+
+The PowerShell scripts work everywhere; `win7iso` is the native Rust version: **one small exe (~2–3 MB), no .NET, tiny RAM/CPU use**, and it enforces the real ISO size — **3.09 GB (3,320,903,680 bytes)**. If a download hands you ~300 MB, that is **NOT this ISO** (truncated/fake) and the tool refuses it.
+
+**Get the exe (github online build):** repo → **Actions** → *Build win7iso (Windows 7 x64)* → latest run → artifact **win7iso-win7-x64**. CI builds with the `x86_64-pc-windows-gnu` (mingw) target, so the exe runs on plain **Windows 7 SP1 x64** — no UCRT/.NET prerequisites. (Modern Rust toolchains no longer *run* on Windows 7, which is exactly why the build happens online on GitHub.) The 3.09 GB ISO itself is **never committed** — `.gitignore` blocks `*.iso`, so the repo stays tiny.
+
+**Use it on the Windows 7 PC:**
+```bat
+win7iso check                              :: CPU / RAM / disk vs Win7 x64 requirements
+win7iso download                           :: fresh os.click link + resumable download
+win7iso verify                             :: size + SHA-1 + MD5 + SHA-256 (one pass)
+win7iso all                                :: download + verify
+win7iso download --url "https://dl.os.click/....iso?md5=...&expires=..."
+```
+
+**Build it yourself** (any PC with Rust + mingw-w64): `cargo build --release --target x86_64-pc-windows-gnu`
 
 ## Windows 11 instead?
 

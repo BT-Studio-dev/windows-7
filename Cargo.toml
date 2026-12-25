@@ -1,0 +1,25 @@
+[package]
+name = "win7iso"
+version = "1.0.0"
+edition = "2021"
+description = "Windows 7 SP1 Ultimate x64 ISO downloader/verifier + CPU/RAM/disk check. Single small exe, runs on Windows 7, low CPU/RAM."
+
+[dependencies]
+# HTTPS via pure-Rust TLS (rustls) - works on Windows 7 even without OS TLS updates.
+ureq = "2"
+# Hashing in ONE pass (all three at once), pure Rust.
+sha1 = "0.10"
+sha2 = "0.10"
+md-5 = "0.10"
+
+[target.'cfg(windows)'.dependencies]
+# Direct WinAPI calls (RAM, disk, cores). Compiled only for Windows targets.
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_System_SystemInformation",
+    "Win32_Storage_FileSystem",
+] }
+
+[profile.release]
+lto = true
+codegen-units = 1
