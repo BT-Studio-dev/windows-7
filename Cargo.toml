@@ -1,6 +1,6 @@
 [package]
 name = "win7iso"
-version = "1.0.0"
+version = "1.2.0"
 edition = "2021"
 description = "Windows 7 SP1 Ultimate x64 ISO downloader/verifier + CPU/RAM/disk check. Single small exe, runs on Windows 7, low CPU/RAM."
 

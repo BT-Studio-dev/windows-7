@@ -105,7 +105,7 @@ fn parse_opts(a: &[String]) -> Opts {
 }
 
 fn usage() {
-    println!("win7iso 1.1 - Windows 7 SP1 Ultimate x64 ISO tool (runs on Windows 7, low CPU/RAM)");
+    println!("win7iso 1.2 - Windows 7 SP1 Ultimate x64 ISO tool (runs on Windows 7, low CPU/RAM)");
     println!("");
     println!("  win7iso check              CPU / RAM / disk check for Windows 7 x64");
     println!("  win7iso win11              Windows 11 eligibility check (TPM / Secure Boot / CPU list / RAM / disk)");
@@ -117,6 +117,65 @@ fn usage() {
     println!("  options: --url LINK    use this download link (from the os.click page)");
     println!("           -o DIR        download folder (default: current folder)");
     println!("           -f FILE       file to verify (default: the ISO in the current folder)");
+    println!("");
+    println!("  tip: run it from the folder that contains win7iso.exe:");
+    println!("         cd C:\\Users\\you\\Downloads\\win7iso-win7-x64   then   win7iso check");
+    println!("  (double-clicking win7iso.exe opens a menu instead - the window stays open)");
+}
+
+// ---------------------------------------------------------------------------
+// interactive menu: shown when the exe is double-clicked (no args + a console).
+// the window STAYS OPEN - after every action it waits for Enter.
+// ---------------------------------------------------------------------------
+fn wait_enter() {
+    let mut s = String::new();
+    println!();
+    println!("Press Enter to return to the menu...");
+    let _ = std::io::stdin().read_line(&mut s);
+}
+
+fn interactive(agent: &Agent) -> i32 {
+    let mut last_code = 0;
+    loop {
+        println!("");
+        println!("=====================================================");
+        println!("  win7iso 1.2 - Windows 7 SP1 Ultimate x64 ISO tool");
+        println!("=====================================================");
+        println!("  1) Check this PC for Windows 7 x64   (CPU / RAM / disk)");
+        println!("  2) Check Windows 11 eligibility      (TPM / Secure Boot / CPU)");
+        println!("  3) Download the ISO                  (fresh link, 3.09 GB, resumable)");
+        println!("  4) Verify the ISO                    (size + SHA-1 / MD5 / SHA-256)");
+        println!("  5) Download + verify");
+        println!("  6) Show the KB update-fix list");
+        println!("  7) Command line help");
+        println!("  0) Exit");
+        print!("Choice: ");
+        let _ = std::io::Write::flush(&mut std::io::stdout());
+
+        let mut ch = String::new();
+        if std::io::stdin().read_line(&mut ch).is_err() {
+            return last_code;
+        }
+        match ch.trim() {
+            "1" => last_code = cmd_check(),
+            "2" => last_code = cmd_win11(),
+            "3" => last_code = cmd_download(agent, &[]),
+            "4" => last_code = cmd_verify(&[]),
+            "5" => last_code = cmd_all(agent, &[]),
+            "6" => last_code = cmd_kb(),
+            "7" => {
+                usage();
+                last_code = 0;
+            }
+            "0" | "q" | "exit" => return last_code,
+            "" => {}
+            other => {
+                println!("Unknown choice: {}", other);
+                last_code = 0;
+            }
+        }
+        wait_enter();
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -943,10 +1002,19 @@ fn cmd_all(agent: &Agent, a: &[String]) -> i32 {
 
 fn main() {
     let args: Vec<String> = env::args().collect();
+
+    // No arguments = launched by double-click (or plain `win7iso` in cmd):
+    // show the menu and KEEP the window open. With arguments = normal CLI.
     if args.len() < 2 {
+        use std::io::IsTerminal;
+        let agent = make_agent();
+        if std::io::stdin().is_terminal() {
+            exit(interactive(&agent));
+        }
         usage();
         exit(2);
     }
+
     let agent = make_agent();
     let code = match args[1].to_lowercase().as_str() {
         "check" => cmd_check(),

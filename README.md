@@ -85,6 +85,18 @@ win7iso kb                                 :: the KB update-fix list, offline re
 win7iso download --url "https://dl.os.click/....iso?md5=...&expires=..."
 ```
 
+**Running the exe — fixes for the usual errors:**
+
+- **`'win7iso' is not recognized as an internal or external command`** → cmd is not in the exe's folder. The artifact download is a **ZIP** — extract it first, then `cd` into that folder and run it:
+  ```bat
+  cd C:\Users\you\Downloads\win7iso-win7-x64
+  win7iso check
+  ```
+  (In PowerShell: `\ .\win7iso.exe check`.) Or double-click `win7iso.exe` — since v1.2 it opens a **menu window that stays open** (no flashing cmd).
+- **"Windows protected your PC" (SmartScreen)** → the exe is unsigned: click *More info* → *Run anyway*.
+- **Antivirus quarantined it** → unsigned mingw exe, false positive: restore + allow, or build it yourself with cargo.
+- **`win7iso` with no arguments** now shows the interactive menu (1 check / 2 win11 / 3 download / 4 verify / 5 all / 6 kb / 0 exit) and waits for Enter after every step — the window never closes by itself.
+
 **Build it yourself** (any PC with Rust + mingw-w64): `cargo build --release --target x86_64-pc-windows-gnu`
 
 ## Windows 11 instead?
