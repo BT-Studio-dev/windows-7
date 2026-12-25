@@ -560,12 +560,11 @@ mod sysinfo {
 // ---------------------------------------------------------------------------
 #[cfg(windows)]
 mod win11check {
-    use windows_sys::Win32::Foundation::{GetLastError, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, INVALID_HANDLE_VALUE};
     use windows_sys::Win32::Storage::FileSystem::CreateFileW;
     use windows_sys::Win32::System::Registry::{
         RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_LOCAL_MACHINE,
     };
-    use windows_sys::Win32::System::Threading::CloseHandle;
 
     const KEY_READ: u32 = 0x2_0019;
     const REG_DWORD: u32 = 4;
