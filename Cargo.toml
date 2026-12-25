@@ -21,6 +21,8 @@ litemap = "=0.7.4"
 zerofrom = "=0.1.5"
 yoke = "=0.7.4"
 zerovec = "=0.10.4"
+utf16_iter = "=1.0.5"
+utf8_iter = "=1.0.4"
 rustls = { version = "=0.23.19", default-features = false, features = ["ring", "logging", "std", "tls12"] }
 # rustls-pki-types 1.13+/zeroize 1.9+ moved to edition 2024 (needs Cargo 1.85+):
 # pin the last edition-2021 releases so cargo 1.77.2 can build the graph.
