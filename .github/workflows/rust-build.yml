@@ -43,21 +43,23 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             $lc = Get-Content cargo-build.log
             $picked = @()
-            $picked += Select-String -Path cargo-build.log -Pattern 'error' | Select-Object -First 4 | ForEach-Object { "L$($_.LineNumber): $($_.Line)" }
-            $picked += Select-String -Path cargo-build.log -Pattern 'Downloaded' | Select-Object -Last 6 | ForEach-Object { "L$($_.LineNumber): $($_.Line)" }
-            $picked += $lc | Select-Object -Last 6
-            # reverse dependency edges from Cargo.lock (no downloads needed)
+            $errline = Select-String -Path cargo-build.log -Pattern 'feature `edition2024|^error' | Select-Object -First 1
+            if ($errline) { $picked += "ERR: $($errline.Line)" }
             if (Test-Path Cargo.lock) {
-              $picked += "LOCK icu/idna/url edges:"
-              $picked += Select-String -Path Cargo.lock -Pattern 'icu|idna|"url|webpki-roots' -Context 4,0 |
-                ForEach-Object { ($_.Context.PreContext -join ' ~ ') + ' ~ ' + $_.Line } |
-                Select-Object -First 12
-              $picked += "LOCK versions:"
-              $lock = Get-Content Cargo.lock
-              foreach ($n in @('idna', 'url', 'ureq', 'webpki-roots', 'icu_normalizer')) {
-                $ln = $lock | Select-String -Pattern ('name = "' + $n + '"') | Select-Object -First 1
-                if ($ln) { $picked += $lock[$ln.LineNumber] + ' ' + $n }
+              $cur = ""
+              $edges = @()
+              $vers = @{}
+              foreach ($l in (Get-Content Cargo.lock)) {
+                if ($l -match '^\s*name = "([^"]+)"') { $cur = $Matches[1] }
+                elseif ($l -match '^\s*version = "([^"]+)"') { if ($cur) { $vers[$cur] = $Matches[1]; $cur = "" } }
+                elseif ($l -match '^\s*"((?:icu|idna|url|webpki|zeroize|syn|windows-)[^"]*)"') { $edges += "$cur -> $($Matches[1])" }
               }
+              foreach ($n in @('ureq', 'url', 'idna', 'webpki-roots', 'icu_normalizer', 'icu_properties', 'icu_properties_data', 'syn')) {
+                if ($vers.ContainsKey($n)) { $picked += "HAS: $n v$($vers[$n])" }
+              }
+              foreach ($e in ($edges | Select-Object -First 9)) { $picked += "EDGE: $e" }
+            } else {
+              $picked += "no Cargo.lock produced"
             }
             foreach ($msg in ($picked | Select-Object -First 30)) {
               if ($msg -and $msg.Length -gt 900) { $msg = $msg.Substring(0, 900) }
