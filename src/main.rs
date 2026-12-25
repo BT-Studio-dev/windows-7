@@ -1246,11 +1246,13 @@ fn cmd_webview2() -> i32 {
     println!("  - No new features or security updates after Oct 10, 2023 for Win7 runtimes.");
     println!("");
     println!("How to install / 'update' on Windows 7:");
-    println!("  1) Evergreen Bootstrapper: https://developer.microsoft.com/en-us/microsoft-edge/webview2");
-    println!("     (MicrosoftEdgeWebview2Setup.exe -> installs 109 on Windows 7)");
-    println!("  2) Final updated build, from the Microsoft Update Catalog:");
+    println!("  1) Evergreen Bootstrapper (~1.8 MB, ONLINE - installs 109 on Win7 by design):");
+    println!("     https://go.microsoft.com/fwlink/p/?LinkId=2124703");
+    println!("     -> MicrosoftEdgeWebview2Setup.exe  (double-click, or /silent /install)");
+    println!("  2) OFFLINE (PC without internet): final updated build from the Update Catalog:");
     println!("     https://www.catalog.update.microsoft.com/Search.aspx?q=webview2%20Runtime%20version%20109");
-    println!("     pick 'Version 109 Update for x64 based Editions (Build 109.0.1518.140)'");
+    println!("     pick 'Version 109 Update for x64 based Editions (Build 109.0.1518.140)' (~143 MB)");
+    println!("  Do NOT use Fixed Version packages above 109 on Windows 7 - they fail to start.");
     println!("");
     println!("Note: win7iso does NOT need WebView2 at all - it is a pure console tool.");
     code
