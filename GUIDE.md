@@ -91,6 +91,31 @@ If the phone is **rooted**, DriveDroid can expose an ISO on the phone as a USB m
 
 ---
 
+## 6. Stick flashed, but the PC still shows "Non-System disk or disk error"
+
+That message is printed by a boot sector that has no operating system in it. With the USB stick plugged in, it means either the BIOS is still booting the blank hard disk, or it IS booting the stick but the stick was not made bootable correctly. Work through this in order:
+
+### A. Make the BIOS actually try the USB stick
+
+1. Power on and tap **Esc** or **F9** (HP). The stick's name (e.g. "SanDisk", "USB Hard Drive") must appear in the boot menu. If it does, select it directly — this overrides the hard disk.
+2. If nothing USB appears: enter BIOS setup (**F10** on HP desktops), open **Boot Options / Boot Order**, put **USB-HDD / Removable Devices** first, and make sure **USB Legacy Support / USB Boot** is **Enabled**. Save (F10) and reboot.
+3. Use a **rear USB 2.0 port** (black, not blue/USB 3.0). Remove all other USB devices. Try 2–3 different ports — some old BIOSes only boot from certain ports.
+4. Smaller sticks boot more reliably on old BIOSes: 8–16 GB beats 64 GB+.
+
+### B. Make sure the stick is really bootable
+
+5. Re-flash with ISO 2 USB using this exact setup: partition scheme **MBR for Legacy BIOS** (NOT GPT/UEFI — an old HP will not boot a GPT stick) and filesystem **FAT32** (let the app auto-split the large `install.wim`). FAT32 boots on old BIOSes more reliably than NTFS. Keep the app in the foreground until it reaches 100%.
+6. After flashing, open the stick on the phone: it should contain `boot`, `sources`, `setup.exe` and a `BOOTMGR`-type file. If it looks empty → the write failed; flash again. (If you chose NTFS, Android may refuse to read the stick — you can't verify it; prefer FAT32 so you can check.)
+7. Verify the ISO itself: an untouched original is ≈ 3.1 GB (x64) / 2.6 GB (x86). Multi-edition "autoactivado" packs are modified and often have a broken boot structure — use the original archive ISO.
+
+### C. One-shot diagnosis
+
+8. Flash a small Linux ISO (e.g. **Alpine Linux**, ~60 MB, hybrid — boots on anything) to the same stick and try booting the PC:
+   - **Linux boots** → BIOS and USB are fine; the problem is the Windows 7 stick structure → redo steps 5–6 with the original ISO.
+   - **Same error** → this BIOS can't boot from this stick/port → try another port, then another (smaller) stick.
+
+---
+
 # بالعربية — عمل USB لتثبيت ويندوز 7 من موبايل أندرويد
 
 ## معنى رسالة الخطأ في الكمبيوتر
@@ -129,3 +154,22 @@ If the phone is **rooted**, DriveDroid can expose an ISO on the phone as a USB m
 
 ## بديل بدون محول OTG: تطبيق DriveDroid
 - بينوّل الموبايل نفسه لفلاشة USB قدام الكمبيوتر بالكيبل اللي عندك — **بس يتطلب روت (Root)**، وبيشتغل صح على موبايلات معينة بس، وملفات ويندوز غالباً محتاجة دعم CD-ROM من الكيرنل. لو الموبايل مش مربوط روت → استخدم طريقة محول OTG، دي أضمن.
+
+## ٦. الفلاشة اتعملت بس الكمبيوتر بيعرض نفس رسالة "Non-System disk"
+الرسالة دي بتطلع من قطاع إقلاع مفيهوش نظام تشغيل. يعني إما الـ BIOS لسه بيقلع من الهارد الفاضي، أو بيقلع من الفلاشة نفسها لكن الفلاشة مش متعملة صح. اعمل الآتي بالترتيب:
+
+### أ. خلي الـ BIOS يجرب الفلاشة فعلاً
+1. شغّل الجهاز واضغط **Esc** أو **F9** (HP). لازم تظهر الفلاشة باسمها في قائمة الإقلاع — لو ظاهرة اختارها مباشرة.
+2. لو مش ظاهرة: ادخل إعدادات الـ BIOS (**F10** في أجهزة HP المكتبية)، افتح **Boot Options / Boot Order**، خلي **USB-HDD** في المقدمة، واتأكد إن **USB Legacy Support / USB Boot** مفعّل (Enabled)، وبعدين احفظ واعمل إعادة تشغيل.
+3. استخدم **منفذ USB خلفي 2.0** (أسود مش أزرق)، وافصل أي أجهزة USB تانية، وجرب ٢–٣ منافذ مختلفة.
+4. الفلاشات الصغيرة بتقلع على الأجهزة القديمة بثبات أكتر: ٨–١٦ جيجا أحسن من ٦٤ جيجا وأكثر.
+
+### ب. اتأكد إن الفلاشة قابلة للإقلاع فعلاً
+5. اكتب الـ ISO تاني بتطبيق ISO 2 USB بالإعدادات دي بالظبط: **MBR for Legacy BIOS** (مش GPT/UEFI — الجهاز القديم مش هيقلع من GPT) + ملفات **FAT32** (سيب التطبيق يقسّم ملف install.wim الكبير تلقائياً). FAT32 بتقلع على الأجهزة القديمة أحسن من NTFS. سيب التطبيق شغال في المقدمة لحد ١٠٠٪.
+6. بعد الكتابة، افتح الفلاشة على الموبايل: لازم يكون فيها مجلد `boot` ومجلد `sources` وملف `setup.exe` وملف إقلاع من نوع `BOOTMGR`. لو فاضية → الكتابة فشلت، اكتبها تاني. (لو اخترت NTFS الموبايل ممكن ما يقدرش يقرأ الفلاشة — عشان كده FAT32 أفضل عشان تقدر تتأكد.)
+7. اتأكد إن ملف الـ ISO أصلي: النسخة الأصلية حوالي ٣٫١ جيجا (x64) أو ٢٫٦ جيجا (x86). النسخ المجمّعة "autoactivado" معدّلة وغالباً بنية الإقلاع فيها بايظة.
+
+### ج. اختبار سريع يحدد المشكلة
+8. اكتب نسخة لينكس صغيرة (مثلاً **Alpine Linux** حوالي ٦٠ ميجا — بتقلع على أي جهاز) على نفس الفلاشة وجرب الإقلاع:
+   - **لينكس قلع** → الـ BIOS والـ USB سليمين والمشكلة في بنية فلاشة ويندوز → اعمل الخطوات ٥–٦ تاني بالـ ISO الأصلي.
+   - **نفس الرسالة** → الـ BIOS مش قادر يقلع من الفلاشة/المنفذ ده → جرب منفذ تاني، وبعدين فلاشة أصغر.
