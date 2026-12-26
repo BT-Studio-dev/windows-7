@@ -114,6 +114,25 @@ That message is printed by a boot sector that has no operating system in it. Wit
    - **Linux boots** → BIOS and USB are fine; the problem is the Windows 7 stick structure → redo steps 5–6 with the original ISO.
    - **Same error** → this BIOS can't boot from this stick/port → try another port, then another (smaller) stick.
 
+### D. Dead CMOS battery (very common on old machines)
+
+**Symptoms:** BIOS date/time keeps resetting or is wildly wrong, and BIOS settings (boot order, USB options) don't survive a power-off. The coin cell (CR2032) is dead.
+
+**Why it breaks USB boot:** at every cold start the BIOS reverts to defaults, so "USB Legacy Support / USB Boot" turns back off — the F9 menu still *lists* the stick, but selecting it silently falls back to the hard disk, which prints "Non-System disk or disk error".
+
+**Fixes:**
+1. **Session trick (do this now, before buying anything):** with the machine powered on, enter BIOS (F10), re-enable **USB Legacy Support / USB Boot**, press F10 to save — the machine reboots but stays powered. Settings survive a *warm* reboot even with a dead battery. Immediately tap **Esc/F9** and select the stick. If Windows Setup starts → the battery was the whole problem.
+2. **Replace the battery (CR2032, ~20–30 EGP):** unplug the PC, pop the old coin cell off the motherboard, clip the new one in (+ side up). Then set the boot order once — it will finally stick, and USB boot will work every time.
+3. Try every USB entry type the F9 menu offers (e.g. "USB Hard Drive" vs "USB Key") — on some BIOSes only one of them actually chains to the stick's boot sector.
+
+### E. If USB boot still fails: the DVD fallback
+
+If even the session trick doesn't work, this BIOS may simply not support USB-HDD boot. The era-correct path needs no USB boot at all:
+
+- Burn the Windows 7 ISO to a **DVD-R** with any PC that has a DVD writer (Windows' built-in "Burn disc image", or ImgBurn) — a friend, office, or internet café can do this in 5 minutes.
+- Boot the HP from its **internal optical drive** (set CD/DVD first in boot order — internal DVD boot works on these machines even with USB boot broken).
+- Note: an **external USB DVD drive will NOT help** — it hits the same broken USB boot. It must be an internal IDE/SATA writer.
+
 ---
 
 # بالعربية — عمل USB لتثبيت ويندوز 7 من موبايل أندرويد
@@ -173,3 +192,18 @@ That message is printed by a boot sector that has no operating system in it. Wit
 8. اكتب نسخة لينكس صغيرة (مثلاً **Alpine Linux** حوالي ٦٠ ميجا — بتقلع على أي جهاز) على نفس الفلاشة وجرب الإقلاع:
    - **لينكس قلع** → الـ BIOS والـ USB سليمين والمشكلة في بنية فلاشة ويندوز → اعمل الخطوات ٥–٦ تاني بالـ ISO الأصلي.
    - **نفس الرسالة** → الـ BIOS مش قادر يقلع من الفلاشة/المنفذ ده → جرب منفذ تاني، وبعدين فلاشة أصغر.
+
+### د. بطارية الـ CMOS بايظة (شائعة جداً في الأجهزة القديمة)
+**الأعراض:** التاريخ/الساعة في الـ BIOS بيرجعوا غلط أو بيبقى التاريخ بعيد جداً، وإعدادات الـ BIOS (ترتيب الإقلاع وخيارات USB) مش بتتحفظ بعد ما تطفي الجهاز. يعني بطارية العملة (CR2032) خلصت.
+
+**ليه بتأخر إقلاع الـ USB:** في كل تشغيل بارد الـ BIOS بيرجع للإعدادات الافتراضية، فبينطفي خيار **USB Legacy Support / USB Boot** — قائمة F9 لسه بتعرض الفلاشة، بس لما تختارها الجهاز بيرجع للهارد بصمت، وبيطبع "Non-System disk or disk error".
+
+**الحل:**
+1. **خدعة الجلسة (جربها حالاً قبل ما تشتري أي حاجة):** والجهاز شغال، ادخل BIOS (F10)، فعّل **USB Legacy Support / USB Boot**، اضغط F10 للحفظ — الجهاز بيعمل إعادة تشغيل بس مش بيقفل خالص. الإعدادات بتفضل محفوظة في إعادة التشغيل الساخنة حتى لو البطارية بايظة. فوراً اضغط **Esc/F9** واختار الفلاشة. لو بدأ تثبيت ويندوز → البطارية كانت المشكلة كلها.
+2. **استبدل البطارية (CR2032، حوالي ٢٠–٣٠ جنيه):** افصل الكهرباء، فك البطارية القديمة من اللوحة الأم، ركّب الجديدة (جهة + لفوق). بعدين اضبط ترتيب الإقلاع مرة واحدة — هيتحفظ خلاص، والإقلاع من USB هيشتغل كل مرة.
+3. جرب كل أنواع مداخل الـ USB اللي بتظهر في قائمة F9 (مثلاً "USB Hard Drive" مقابل "USB Key") — في بعض الـ BIOS نوع واحد بس هو اللي بيقلع فعلاً.
+
+### هـ. لو إقلاع الـ USB مش شغال خلاص: الحل بـ DVD
+- اكتب ملف الـ ISO على **DVD-R** من أي جهاز كمبيوتر فيه كاتب أقراص (صديق، مكتب، أو كافيه إنترنت — ٥ دقايق بس)، بخاصية "Burn disc image" المدمجة في ويندوز أو برنامج ImgBurn.
+- قلّع جهاز HP من **مشغل الأقراص الداخلي** (خلي CD/DVD في مقدمة الإقلاع — إقلاع DVD من المشغل الداخلي شغال على الأجهزة القديمة حتى لو إقلاع USB بايظ).
+- ملحوظة: مشغل DVD **خارجي USB مش هيجيب نتيجة** — هيقع في نفس مشكلة إقلاع USB. لازم يكون مشغل داخلي IDE/SATA.
